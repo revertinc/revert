@@ -7,6 +7,7 @@ import isWorkEmail from '../helpers/isWorkEmail';
 import { ENV, TP_ID } from '@prisma/client';
 import { logInfo, logError } from '../helpers/logger';
 import { AppConfig, DEFAULT_SCOPE } from '../constants/common';
+import { extractWorkdayConfigFromAccountUrl, refreshWorkdayAccessToken } from './ats/workday/workdayClient';
 import redis from '../redis/client';
 
 class AuthService {
@@ -425,6 +426,50 @@ class AuthService {
                                     tp_refresh_token: result.data.refresh_token,
                                 },
                             });
+                        } else if (connection.tp_id === TP_ID.workday) {
+                            const connConfig = (connection.app_config as AppConfig) || {};
+                            const appCfg = (connection.app?.app_config as AppConfig) || {};
+                            const fromUrl = extractWorkdayConfigFromAccountUrl(connection.tp_account_url);
+                            const workdayHost =
+                                connConfig.workday_host ||
+                                appCfg.workday_host ||
+                                appCfg.org_url ||
+                                fromUrl.host ||
+                                config.WORKDAY_HOST;
+                            const workdayTenant =
+                                connConfig.workday_tenant ||
+                                appCfg.workday_tenant ||
+                                fromUrl.tenant ||
+                                config.WORKDAY_TENANT;
+                            const workdayTokenUrl = connConfig.workday_token_url || appCfg.workday_token_url;
+
+                            if (!workdayHost || !workdayTenant) {
+                                logInfo('Workday connection missing host/tenant config', connection.id);
+                                continue;
+                            }
+
+                            const refreshed = await refreshWorkdayAccessToken({
+                                host: workdayHost,
+                                tenant: workdayTenant,
+                                clientId: connection.app?.is_revert_app
+                                    ? config.WORKDAY_CLIENT_ID
+                                    : connection.app_client_id || config.WORKDAY_CLIENT_ID,
+                                clientSecret: connection.app?.is_revert_app
+                                    ? config.WORKDAY_CLIENT_SECRET
+                                    : connection.app_client_secret || config.WORKDAY_CLIENT_SECRET,
+                                refreshToken: connection.tp_refresh_token,
+                                tokenUrl: workdayTokenUrl,
+                            });
+
+                            await prisma.connections.update({
+                                where: {
+                                    id: connection.id,
+                                },
+                                data: {
+                                    tp_access_token: refreshed.access_token,
+                                    tp_refresh_token: refreshed.refresh_token || connection.tp_refresh_token,
+                                },
+                            });
                         }
                     } catch (error: any) {
                         logError(error.response?.data);
@@ -735,6 +780,19 @@ class AuthService {
                 ...(appConfig?.bot_token && { app_config: { bot_token: appConfig.bot_token } }),
                 ...(appConfig?.org_url && { app_config: { org_url: appConfig.org_url } }),
                 ...(appConfig?.env && { app_config: { env: appConfig.env } }),
+                ...((appConfig?.workday_host ||
+                    appConfig?.workday_tenant ||
+                    appConfig?.workday_authorize_url ||
+                    appConfig?.workday_token_url) && {
+                    app_config: {
+                        ...(appConfig.workday_host ? { workday_host: appConfig.workday_host } : {}),
+                        ...(appConfig.workday_tenant ? { workday_tenant: appConfig.workday_tenant } : {}),
+                        ...(appConfig.workday_authorize_url
+                            ? { workday_authorize_url: appConfig.workday_authorize_url }
+                            : {}),
+                        ...(appConfig.workday_token_url ? { workday_token_url: appConfig.workday_token_url } : {}),
+                    },
+                }),
                 ...(appConfig && appConfig.bot_token === '' && { app_config: { bot_token: '' } }),
                 ...(appConfig && appConfig.org_url === '' && { app_config: { org_url: '' } }),
                 is_revert_app: isRevertApp,
