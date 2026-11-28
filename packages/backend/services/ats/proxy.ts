@@ -7,6 +7,9 @@ import { InternalServerError, NotFoundError } from '../../generated/typescript/a
 import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { ProxyService } from '../../generated/typescript/api/resources/ats/resources/proxy/service/ProxyService';
+import config from '../../config';
+import { AppConfig } from '../../constants/common';
+import { extractWorkdayConfigFromAccountUrl, workdayProxyRequest } from './workday/workdayClient';
 
 const proxyServiceAts = new ProxyService(
     {
@@ -63,6 +66,42 @@ const proxyServiceAts = new ProxyService(
                         });
                         res.send({
                             result: result.data,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        const connConfig = (connection.app_config as AppConfig) || {};
+                        const appCfg = (connection.app?.app_config as AppConfig) || {};
+                        const fromUrl = extractWorkdayConfigFromAccountUrl(connection.tp_account_url);
+                        const host =
+                            connConfig.workday_host ||
+                            appCfg.workday_host ||
+                            appCfg.org_url ||
+                            fromUrl.host ||
+                            config.WORKDAY_HOST;
+                        const tenant =
+                            connConfig.workday_tenant ||
+                            appCfg.workday_tenant ||
+                            fromUrl.tenant ||
+                            config.WORKDAY_TENANT;
+
+                        if (!host || !tenant) {
+                            throw new InternalServerError({
+                                error: 'Workday host and tenant are not configured',
+                            });
+                        }
+
+                        const resultData = await workdayProxyRequest({
+                            host,
+                            tenant,
+                            accessToken: thirdPartyToken,
+                            method,
+                            path,
+                            data: body,
+                            params: queryParams,
+                        });
+                        res.send({
+                            result: resultData,
                         });
                         break;
                     }
