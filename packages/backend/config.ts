@@ -65,6 +65,11 @@ const config = {
 
     LEVER_CLIENT_ID: process.env.LEVER_CLIENT_ID!,
     LEVER_CLIENT_SECRET: process.env.LEVER_CLIENT_SECRET!,
+
+    WORKDAY_CLIENT_ID: process.env.WORKDAY_CLIENT_ID!,
+    WORKDAY_CLIENT_SECRET: process.env.WORKDAY_CLIENT_SECRET!,
+    WORKDAY_HOST: process.env.WORKDAY_HOST!,
+    WORKDAY_TENANT: process.env.WORKDAY_TENANT!,
 };
 
 export default config;
