@@ -6,6 +6,13 @@ import { InternalServerError, NotFoundError } from '../../generated/typescript/a
 import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import {
+    buildWorkdayParams,
+    getWorkdayApiBaseUrl,
+    getWorkdayCollection,
+    getWorkdayHeaders,
+    getWorkdayNextCursor,
+} from '../../helpers/ats/workday';
 import { UnifiedDepartment } from '../../models/unified/department';
 import { DepartmentService } from '../../generated/typescript/api/resources/ats/resources/department/service/DepartmentService';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
@@ -66,6 +73,28 @@ const departmentServiceAts = new DepartmentService(
                         break;
                     }
 
+                    case TP_ID.workday: {
+                        // Workday departments map to organizations in the REST v1 API.
+                        const result = await axios({
+                            method: 'get',
+                            url: `${getWorkdayApiBaseUrl(connection)}/organizations/${departmentId}`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                        });
+
+                        const unifiedDepartment: any = await unifyObject<any, UnifiedDepartment>({
+                            obj: result.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedDepartment,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -214,6 +243,35 @@ const departmentServiceAts = new DepartmentService(
                         break;
                     }
 
+                    case TP_ID.workday: {
+                        const result = await axios({
+                            method: 'get',
+                            url: `${getWorkdayApiBaseUrl(connection)}/organizations`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                            params: buildWorkdayParams({ pageSize, cursor, fields }),
+                        });
+
+                        const unifiedDepartments = await Promise.all(
+                            getWorkdayCollection(result.data).map(async (department: any) => {
+                                return await unifyObject<any, UnifiedDepartment>({
+                                    obj: department,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        res.send({
+                            status: 'ok',
+                            next: getWorkdayNextCursor(result.data, { pageSize, cursor }),
+                            previous: undefined,
+                            results: unifiedDepartments,
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -274,6 +332,16 @@ const departmentServiceAts = new DepartmentService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Workday organizations are read-only through the REST v1 API; they are
+                        // maintained through organization management in Workday itself.
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',
@@ -352,6 +420,16 @@ const departmentServiceAts = new DepartmentService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        // Workday organizations are read-only through the REST v1 API; they are
+                        // maintained through organization management in Workday itself.
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -394,6 +472,16 @@ const departmentServiceAts = new DepartmentService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Workday organizations are read-only through the REST v1 API; they are
+                        // maintained through organization management in Workday itself.
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

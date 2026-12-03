@@ -112,7 +112,7 @@ const EditCredentials: React.FC<{
         const val = (ev.target.value || '').trim();
         if (app.tp_id === 'discord') {
             setAppConfig({ bot_token: val });
-        } else if (app.tp_id === 'ms_dynamics_365_sales') {
+        } else if (app.tp_id === 'ms_dynamics_365_sales' || app.tp_id === 'workday') {
             setAppConfig({ org_url: val });
         }
     };
@@ -183,6 +183,17 @@ const EditCredentials: React.FC<{
                                 value={app?.app_config?.org_url}
                                 onChange={handleAppConfigFieldChange}
                                 error={!app?.app_config?.org_url}
+                            />
+                        </Row>
+                    )}
+                    {app.tp_id === 'workday' && (
+                        <Row>
+                            <span className="font-bold">Workday Host URL: </span>
+                            <Input
+                                className="app_org_url"
+                                value={appConfig?.org_url || app?.app_config?.org_url}
+                                onChange={handleAppConfigFieldChange}
+                                error={!appConfig?.org_url && !app?.app_config?.org_url}
                             />
                         </Row>
                     )}
