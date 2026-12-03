@@ -1328,6 +1328,154 @@ const createIntegrationBlock = function (self, integration) {
             });
         };
 
+        workdayInputContainerFunction = function () {
+            const parentDiv = document.createElement('div');
+            parentDiv.id = 'parentDiv';
+            parentDiv.style.display = 'flex';
+            parentDiv.style.flexDirection = 'column';
+            parentDiv.style.alignItems = 'center';
+            parentDiv.style.justifyContent = 'center';
+            parentDiv.style.position = 'relative';
+            parentDiv.style.width = '100%';
+
+            // Create heading
+            const heading = document.createElement('h3');
+            heading.textContent = 'Enter your Workday tenant details';
+            heading.style.textAlign = 'center';
+            heading.style.textDecoration = 'underline';
+            heading.style.marginBottom = '25px';
+            parentDiv.appendChild(heading);
+
+            const inputParentContainer = document.createElement('div');
+            inputParentContainer.style.display = 'flex';
+            inputParentContainer.style.alignItems = 'end';
+            inputParentContainer.style.justifyContent = 'space-between';
+            inputParentContainer.style.width = '100%';
+            inputParentContainer.style.marginTop = '20px';
+            inputParentContainer.style.flexDirection = 'column';
+            inputParentContainer.style.gap = '10px';
+
+            const createInputContainer = function (labelText, inputId, placeholder) {
+                const inputContainer = document.createElement('div');
+                inputContainer.style.display = 'flex';
+                inputContainer.style.alignItems = 'center';
+                inputContainer.style.flexGrow = '1';
+                inputContainer.style.width = '100%';
+
+                const label = document.createElement('label');
+                label.textContent = labelText;
+                label.setAttribute('for', inputId);
+                label.style.marginRight = '10px';
+                label.style.fontWeight = 'bold';
+
+                const input = document.createElement('input');
+                input.setAttribute('type', 'text');
+                input.setAttribute('id', inputId);
+                input.setAttribute('placeholder', placeholder);
+                input.style.flexGrow = '1';
+                input.style.padding = '4px';
+
+                inputContainer.appendChild(label);
+                inputContainer.appendChild(input);
+
+                return inputContainer;
+            };
+
+            // Workday OAuth endpoints are tenant-specific, so both the tenant
+            // host and the tenant name are needed before the authorize URL can
+            // be built.
+            const hostInputContainer = createInputContainer(
+                'Host:',
+                'workday-host-input',
+                'e.g. wd2-impl-services1.workday.com',
+            );
+            const tenantInputContainer = createInputContainer('Tenant:', 'workday-tenant-input', 'e.g. acme_corp');
+
+            // Create submit button
+            const submitButton = document.createElement('button');
+            submitButton.id = 'submitButtonWorkday';
+            submitButton.textContent = 'Connect';
+            submitButton.style.marginLeft = '10px';
+            submitButton.style.background = 'rgb(39 45 192)';
+            submitButton.style.borderRadius = '5px';
+            submitButton.style.display = 'flex';
+            submitButton.style.alignItems = 'center';
+            submitButton.style.justifyContent = 'center';
+            submitButton.style.padding = '10px';
+            submitButton.style.color = '#fff';
+            submitButton.style.cursor = 'pointer';
+            submitButton.style.position = 'relative';
+            submitButton.disabled = true; // Initially disable the button
+            submitButton.style.opacity = '0.5';
+
+            // Append input containers and button to the inputParentContainer
+            inputParentContainer.appendChild(hostInputContainer);
+            inputParentContainer.appendChild(tenantInputContainer);
+            inputParentContainer.appendChild(submitButton);
+
+            // Append inputParentContainer to parentDiv
+            parentDiv.appendChild(inputParentContainer);
+
+            return parentDiv;
+        };
+
+        modalForWorkdayInput = function () {
+            return new Promise((resolve, reject) => {
+                const container = document.getElementById('revert-signin-container');
+                container.style.height = '534px';
+
+                // Remove all children of the container
+                while (container.firstChild) {
+                    container.removeChild(container.firstChild);
+                }
+
+                this.showAndRemoveLoader().then(() => {
+                    //close button
+                    const closeButton = createCloseButton();
+                    closeButton.style.position = 'absolute';
+                    closeButton.style.right = '20px';
+                    closeButton.style.top = '20px';
+                    closeButton.addEventListener('click', () => {
+                        reject('Modal closed by user');
+                        this.close();
+                    });
+
+                    const workdayInputContainer = this.workdayInputContainerFunction();
+                    container.appendChild(closeButton);
+                    container.appendChild(workdayInputContainer);
+
+                    const hostInput = workdayInputContainer.querySelector('#workday-host-input');
+                    const tenantInput = workdayInputContainer.querySelector('#workday-tenant-input');
+                    const submitButton = workdayInputContainer.querySelector('#submitButtonWorkday');
+
+                    const updateSubmitButtonState = function () {
+                        if (hostInput.value.trim() !== '' && tenantInput.value.trim() !== '') {
+                            submitButton.disabled = false;
+                            submitButton.style.opacity = '1';
+                        } else {
+                            submitButton.disabled = true;
+                            submitButton.style.opacity = '0.5';
+                        }
+                    };
+
+                    //event listeners on inputs to change the disability of submit
+                    hostInput.addEventListener('input', updateSubmitButtonState);
+                    tenantInput.addEventListener('input', updateSubmitButtonState);
+
+                    //event listener for submission
+                    submitButton.addEventListener('click', () => {
+                        submitButton.disabled = true;
+                        submitButton.style.opacity = '0.5';
+
+                        resolve({
+                            host: hostInput.value.trim(),
+                            tenant: tenantInput.value.trim(),
+                        });
+                    });
+                });
+            });
+        };
+
         handleIntegrationRedirect = async function (selectedIntegration) {
             if (selectedIntegration) {
                 const scopes = selectedIntegration.scopes;
@@ -1508,6 +1656,31 @@ const createIntegrationBlock = function (self, integration) {
                                 );
                             }
                         });
+                } else if (selectedIntegration.integrationId === 'workday') {
+                    const { host, tenant } = await this.modalForWorkdayInput();
+                    const workdayHost = host
+                        .replace(/^https?:\/\//, '')
+                        .replace(/\/.*$/, '')
+                        .trim();
+                    const encodedRedirectUri = encodeURI(`${this.#REDIRECT_URL_BASE}/workday`);
+                    // The tenant host/name travel in the OAuth state so the
+                    // callback page can forward them to the token exchange,
+                    // which is tenant-specific for Workday.
+                    const workdayState = JSON.stringify({
+                        tenantId: this.tenantId,
+                        revertPublicToken: this.API_REVERT_PUBLIC_TOKEN,
+                        ...(this.#USER_REDIRECT_URL && { redirectUrl: this.#USER_REDIRECT_URL }),
+                        workdayHost,
+                        workdayTenant: tenant,
+                    });
+
+                    window.open(
+                        `https://${workdayHost}/ccx/oauth2/${tenant}/authorize?client_id=${
+                            selectedIntegration.clientId
+                        }&redirect_uri=${encodedRedirectUri}&response_type=code&state=${encodeURIComponent(
+                            workdayState,
+                        )}`,
+                    );
                 } else if (selectedIntegration.integrationId === 'github') {
                     const encodedScopes = encodeURIComponent(scopes.join(','));
                     const encodedRedirectUri = encodeURI(`${this.#REDIRECT_URL_BASE}/github`);

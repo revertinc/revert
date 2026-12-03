@@ -186,6 +186,14 @@ const metadataService = new MetadataService({
                     clientId: undefined,
                 },
                 {
+                    integrationId: TP_ID.workday,
+                    name: 'Workday',
+                    imageSrc: 'https://www.workday.com/favicon.ico',
+                    status: 'active',
+                    scopes: getScope(apps, TP_ID.workday),
+                    clientId: getClientId(apps, TP_ID.workday) || config.WORKDAY_CLIENT_ID,
+                },
+                {
                     integrationId: TP_ID.lever,
                     name: 'Lever',
                     imageSrc:

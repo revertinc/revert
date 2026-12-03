@@ -7,6 +7,13 @@ import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import {
+    buildWorkdayParams,
+    getWorkdayApiBaseUrl,
+    getWorkdayCollection,
+    getWorkdayHeaders,
+    getWorkdayNextCursor,
+} from '../../helpers/ats/workday';
 import { UnifiedJob } from '../../models/unified/job';
 import { JobService } from '../../generated/typescript/api/resources/ats/resources/job/service/JobService';
 
@@ -78,6 +85,27 @@ const jobServiceAts = new JobService(
 
                         const unifiedJob: any = await unifyObject<any, UnifiedJob>({
                             obj: result.data.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedJob,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        const result = await axios({
+                            method: 'get',
+                            url: `${getWorkdayApiBaseUrl(connection, 'recruiting/v1')}/jobRequisitions/${jobId}`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                        });
+
+                        const unifiedJob: any = await unifyObject<any, UnifiedJob>({
+                            obj: result.data,
                             tpId: thirdPartyId,
                             objType,
                             tenantSchemaMappingId: connection.schema_mapping_id,
@@ -240,6 +268,35 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        const result = await axios({
+                            method: 'get',
+                            url: `${getWorkdayApiBaseUrl(connection, 'recruiting/v1')}/jobRequisitions`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                            params: buildWorkdayParams({ pageSize, cursor, fields }),
+                        });
+
+                        const unifiedJobs = await Promise.all(
+                            getWorkdayCollection(result.data).map(async (job: any) => {
+                                return await unifyObject<any, UnifiedJob>({
+                                    obj: job,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        res.send({
+                            status: 'ok',
+                            next: getWorkdayNextCursor(result.data, { pageSize, cursor }),
+                            previous: undefined,
+                            results: unifiedJobs,
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -329,6 +386,17 @@ const jobServiceAts = new JobService(
                             message: 'Lever job created',
                             result: result.data.data,
                         });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Workday job requisitions are created and managed through the requisition
+                        // business process (they require supervisory organization and job profile
+                        // references the unified model does not carry).
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
                         break;
                     }
                     default: {
@@ -428,6 +496,17 @@ const jobServiceAts = new JobService(
                         });
                         break;
                     }
+                    case TP_ID.workday: {
+                        // Workday job requisitions are created and managed through the requisition
+                        // business process (they require supervisory organization and job profile
+                        // references the unified model does not carry).
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -470,6 +549,17 @@ const jobServiceAts = new JobService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Workday job requisitions are created and managed through the requisition
+                        // business process (they require supervisory organization and job profile
+                        // references the unified model does not carry).
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

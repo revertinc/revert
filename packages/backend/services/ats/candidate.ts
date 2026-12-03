@@ -7,6 +7,13 @@ import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import {
+    buildWorkdayParams,
+    getWorkdayApiBaseUrl,
+    getWorkdayCollection,
+    getWorkdayHeaders,
+    getWorkdayNextCursor,
+} from '../../helpers/ats/workday';
 import { UnifiedCandidate } from '../../models/unified/candidate';
 import { CandidateService } from '../../generated/typescript/api/resources/ats/resources/candidate/service/CandidateService';
 
@@ -78,6 +85,27 @@ const candidateServiceAts = new CandidateService(
 
                         const unifiedCandidate: any = await unifyObject<any, UnifiedCandidate>({
                             obj: result.data.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedCandidate,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        const result = await axios({
+                            method: 'get',
+                            url: `${getWorkdayApiBaseUrl(connection, 'recruiting/v1')}/candidates/${candidateId}`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                        });
+
+                        const unifiedCandidate: any = await unifyObject<any, UnifiedCandidate>({
+                            obj: result.data,
                             tpId: thirdPartyId,
                             objType,
                             tenantSchemaMappingId: connection.schema_mapping_id,
@@ -237,6 +265,35 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        const result = await axios({
+                            method: 'get',
+                            url: `${getWorkdayApiBaseUrl(connection, 'recruiting/v1')}/candidates`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                            params: buildWorkdayParams({ pageSize, cursor, fields }),
+                        });
+
+                        const unifiedCandidates = await Promise.all(
+                            getWorkdayCollection(result.data).map(async (candidate: any) => {
+                                return await unifyObject<any, UnifiedCandidate>({
+                                    obj: candidate,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        res.send({
+                            status: 'ok',
+                            next: getWorkdayNextCursor(result.data, { pageSize, cursor }),
+                            previous: undefined,
+                            results: unifiedCandidates,
+                        });
+
+                        break;
+                    }
 
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
@@ -330,6 +387,18 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        const result = await axios({
+                            method: 'post',
+                            url: `${getWorkdayApiBaseUrl(connection, 'recruiting/v1')}/candidates`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                            data: JSON.stringify(candidate),
+                        });
+
+                        res.send({ status: 'ok', message: 'Workday candidate created', result: result.data });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -402,6 +471,22 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        const result = await axios({
+                            method: 'patch',
+                            url: `${getWorkdayApiBaseUrl(connection, 'recruiting/v1')}/candidates/${candidateId}`,
+                            headers: getWorkdayHeaders(thirdPartyToken),
+                            data: JSON.stringify(candidate),
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workday candidate updated',
+                            result: result.data,
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -464,6 +549,15 @@ const candidateServiceAts = new CandidateService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // The Workday Recruiting REST API does not expose candidate deletion.
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

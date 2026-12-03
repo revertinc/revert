@@ -467,6 +467,27 @@ export async function disunifyAtsObject<T extends Record<string, any>>({
 
             return processedObj;
         }
+
+        case TP_ID.workday: {
+            if (objType === 'candidate') {
+                // Workday expects flat `email`/`phoneNumber` strings, while the
+                // unified candidate carries them as arrays of { value } objects.
+                const email = Array.isArray(transformedObj.email)
+                    ? transformedObj.email[0]?.value || transformedObj.email[0]
+                    : transformedObj.email;
+                const phoneNumber = Array.isArray(transformedObj.phoneNumber)
+                    ? transformedObj.phoneNumber[0]?.value || transformedObj.phoneNumber[0]
+                    : transformedObj.phoneNumber;
+
+                return {
+                    ...transformedObj,
+                    ...(email && { email }),
+                    ...(phoneNumber && { phoneNumber }),
+                };
+            }
+
+            return processedObj;
+        }
     }
 }
 export async function disunifyAccountingObject<T extends Record<string, any>>({

@@ -66,6 +66,16 @@ const offerServiceAts = new OfferService(
                         break;
                     }
 
+                    case TP_ID.workday: {
+                        // Workday does not expose offers as a standalone REST resource; offers are
+                        // part of the job application business process (and the SOAP API).
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -213,6 +223,16 @@ const offerServiceAts = new OfferService(
                         });
                         break;
                     }
+                    case TP_ID.workday: {
+                        // Workday does not expose offers as a standalone REST resource; offers are
+                        // part of the job application business process (and the SOAP API).
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -256,6 +276,16 @@ const offerServiceAts = new OfferService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Workday does not expose offers as a standalone REST resource; offers are
+                        // part of the job application business process (and the SOAP API).
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',
@@ -335,6 +365,16 @@ const offerServiceAts = new OfferService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        // Workday does not expose offers as a standalone REST resource; offers are
+                        // part of the job application business process (and the SOAP API).
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -377,6 +417,16 @@ const offerServiceAts = new OfferService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        // Workday does not expose offers as a standalone REST resource; offers are
+                        // part of the job application business process (and the SOAP API).
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',
