@@ -1199,7 +1199,7 @@ const createIntegrationBlock = function (self, integration) {
             });
         };
 
-        apiKeyInputContainerFunction = function () {
+        apiKeyInputContainerFunction = function (includeSubdomain = false) {
             const parentDiv = document.createElement('div');
             parentDiv.id = 'parentDiv';
             parentDiv.style.display = 'flex';
@@ -1248,6 +1248,31 @@ const createIntegrationBlock = function (self, integration) {
             inputContainer.appendChild(apiKeyLabel);
             inputContainer.appendChild(apiKeyInput);
 
+            // Create subdomain input field and label container (e.g. for Workable)
+            let subdomainContainer;
+            if (includeSubdomain) {
+                subdomainContainer = document.createElement('div');
+                subdomainContainer.style.display = 'flex';
+                subdomainContainer.style.alignItems = 'center';
+                subdomainContainer.style.flexGrow = '1';
+                subdomainContainer.style.width = '100%';
+
+                const subdomainLabel = document.createElement('label');
+                subdomainLabel.textContent = 'Subdomain:';
+                subdomainLabel.setAttribute('for', 'subdomain-input');
+                subdomainLabel.style.marginRight = '10px';
+                subdomainLabel.style.fontWeight = 'bold';
+
+                const subdomainInput = document.createElement('input');
+                subdomainInput.setAttribute('type', 'text');
+                subdomainInput.setAttribute('id', 'subdomain-input');
+                subdomainInput.style.flexGrow = '1';
+                subdomainInput.style.padding = '4px';
+
+                subdomainContainer.appendChild(subdomainLabel);
+                subdomainContainer.appendChild(subdomainInput);
+            }
+
             // Create submit button
             const submitButton = document.createElement('button');
             submitButton.id = 'submitButtonBasicAuth';
@@ -1267,6 +1292,9 @@ const createIntegrationBlock = function (self, integration) {
 
             // Append input container and button to the inputParentContainer
             inputParentContainer.appendChild(inputContainer);
+            if (subdomainContainer) {
+                inputParentContainer.appendChild(subdomainContainer);
+            }
             inputParentContainer.appendChild(submitButton);
 
             // Append inputParentContainer to parentDiv
@@ -1275,7 +1303,7 @@ const createIntegrationBlock = function (self, integration) {
             return parentDiv;
         };
 
-        modalForApiKeyInputBasicAuth = function () {
+        modalForApiKeyInputBasicAuth = function (includeSubdomain = false) {
             return new Promise((resolve, reject) => {
                 const container = document.getElementById('revert-signin-container');
                 container.style.height = '534px';
@@ -1296,24 +1324,34 @@ const createIntegrationBlock = function (self, integration) {
                         this.close();
                     });
 
-                    const apiKeyInputContainer = this.apiKeyInputContainerFunction();
+                    const apiKeyInputContainer = this.apiKeyInputContainerFunction(includeSubdomain);
                     container.appendChild(closeButton);
                     container.appendChild(apiKeyInputContainer);
 
                     const inputElementForApiInput = apiKeyInputContainer.querySelector('#api-key-input');
+                    const inputElementForSubdomainInput = apiKeyInputContainer.querySelector('#subdomain-input');
                     const submitButtonForApiInputSubmission =
                         apiKeyInputContainer.querySelector('#submitButtonBasicAuth');
 
-                    //event listener on input to change the disability of submit
-                    inputElementForApiInput.addEventListener('input', function () {
-                        if (inputElementForApiInput.value.trim() !== '') {
+                    const updateSubmitButtonState = function () {
+                        const apiKeyFilled = inputElementForApiInput.value.trim() !== '';
+                        const subdomainFilled =
+                            !includeSubdomain ||
+                            (inputElementForSubdomainInput && inputElementForSubdomainInput.value.trim() !== '');
+                        if (apiKeyFilled && subdomainFilled) {
                             submitButtonForApiInputSubmission.disabled = false;
                             submitButtonForApiInputSubmission.style.opacity = '1';
                         } else {
                             submitButtonForApiInputSubmission.disabled = true;
                             submitButtonForApiInputSubmission.style.opacity = '0.5';
                         }
-                    });
+                    };
+
+                    //event listener on input to change the disability of submit
+                    inputElementForApiInput.addEventListener('input', updateSubmitButtonState);
+                    if (inputElementForSubdomainInput) {
+                        inputElementForSubdomainInput.addEventListener('input', updateSubmitButtonState);
+                    }
 
                     //event listener for submission go Api key
                     submitButtonForApiInputSubmission.addEventListener('click', () => {
@@ -1322,7 +1360,16 @@ const createIntegrationBlock = function (self, integration) {
 
                         const apiKey = inputElementForApiInput.value;
 
-                        resolve(apiKey);
+                        if (includeSubdomain) {
+                            resolve({
+                                apiKey,
+                                subdomain: inputElementForSubdomainInput
+                                    ? inputElementForSubdomainInput.value
+                                    : '',
+                            });
+                        } else {
+                            resolve(apiKey);
+                        }
                     });
                 });
             });
@@ -1370,6 +1417,24 @@ const createIntegrationBlock = function (self, integration) {
                             selectedIntegration.clientId
                         }&redirect_uri=${this.#REDIRECT_URL_BASE}/pipedrive&state=${state}`,
                     );
+                } else if (selectedIntegration.integrationId === 'workable') {
+                    this.modalForApiKeyInputBasicAuth(true)
+                        .then(({ apiKey, subdomain }) => {
+                            const url = `${this.#REDIRECT_URL_BASE}/v1/ats/oauth-callback?integrationId=workable&t_id=${this.tenantId}&code=${apiKey}&subdomain=${subdomain}&x_revert_public_token=${this.API_REVERT_PUBLIC_TOKEN}`;
+                            fetch(url, { method: 'GET', headers: { 'Content-Type': 'application/json' } })
+                                .then((res) => res.json())
+                                .then((data) => {
+                                    if (data.status === 'ok') {
+                                        this.close();
+                                        this.onSuccess && this.onSuccess();
+                                    } else {
+                                        this.onError && this.onError(data);
+                                    }
+                                });
+                        })
+                        .catch((err) => {
+                            this.onError && this.onError(err);
+                        });
                 } else if (selectedIntegration.integrationId === 'closecrm') {
                     window.open(
                         `https://app.close.com/oauth2/authorize/?client_id=${
