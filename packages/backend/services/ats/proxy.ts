@@ -66,6 +66,22 @@ const proxyServiceAts = new ProxyService(
                         });
                         break;
                     }
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        const result = await axios({
+                            method: method,
+                            url: `https://api.workable.com/api/v4/${path}`,
+                            headers: headers,
+                            data: body,
+                            params: queryParams,
+                        });
+
+                        res.send({
+                            result: result.data,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app!' });
                     }

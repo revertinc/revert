@@ -90,6 +90,56 @@ const jobServiceAts = new JobService(
                         });
                         break;
                     }
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        let job: any;
+                        // Workable exposes jobs by shortcode (GET /jobs/:shortcode); fall back to
+                        // scanning the jobs list when the id is not a shortcode.
+                        try {
+                            const direct = await axios({
+                                method: 'get',
+                                url: `https://api.workable.com/api/v4/jobs/${encodeURIComponent(jobId)}`,
+                                headers: headers,
+                            });
+                            job = direct.data;
+                        } catch (directError: any) {
+                            if (directError.response?.status !== 404) {
+                                throw directError;
+                            }
+                            let nextUrl: string | undefined = `https://api.workable.com/api/v4/jobs?limit=100`;
+                            for (let page = 0; page < 20 && nextUrl; page++) {
+                                const result: any = await axios({ method: 'get', url: nextUrl, headers });
+                                const jobs = result.data.jobs || [];
+                                job = jobs.find(
+                                    (candidateJob: any) =>
+                                        candidateJob.id === jobId || candidateJob.shortcode === jobId,
+                                );
+                                if (job) {
+                                    break;
+                                }
+                                nextUrl = result.data.paging?.next;
+                            }
+                        }
+
+                        if (!job) {
+                            throw new NotFoundError({ error: `Job ${jobId} not found in Workable` });
+                        }
+
+                        const unifiedJob: any = await unifyObject<any, UnifiedJob>({
+                            obj: job,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedJob,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -240,6 +290,53 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        const queryString = [
+                            pageSize ? `limit=${pageSize}` : undefined,
+                            cursor ? `cursor=${encodeURIComponent(cursor)}` : undefined,
+                        ]
+                            .filter(Boolean)
+                            .join('&');
+
+                        const result = await axios({
+                            method: 'get',
+                            url: `https://api.workable.com/api/v4/jobs${queryString ? `?${queryString}` : ''}`,
+                            headers: headers,
+                        });
+
+                        const items: any[] = Array.isArray(result.data) ? result.data : result.data.jobs || [];
+                        const unifiedItems = await Promise.all(
+                            items.map((item: any) =>
+                                unifyObject<any, UnifiedJob>({
+                                    obj: item,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                }),
+                            ),
+                        );
+
+                        // Workable returns a full "paging.next" URL; surface the cursor token itself.
+                        let next: string | undefined;
+                        const nextUrl: string | undefined = Array.isArray(result.data)
+                            ? undefined
+                            : result.data.paging?.next;
+                        if (nextUrl) {
+                            const match = nextUrl.match(/[?&]cursor=([^&]+)/);
+                            next = match ? decodeURIComponent(match[1]) : undefined;
+                        }
+
+                        res.send({
+                            status: 'ok',
+                            next: next,
+                            previous: undefined,
+                            results: unifiedItems,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -328,6 +425,13 @@ const jobServiceAts = new JobService(
                             status: 'ok',
                             message: 'Lever job created',
                             result: result.data.data,
+                        });
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
                         });
                         break;
                     }
@@ -428,6 +532,13 @@ const jobServiceAts = new JobService(
                         });
                         break;
                     }
+                    case TP_ID.workable: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -475,6 +586,13 @@ const jobServiceAts = new JobService(
                             message: 'This endpoint is currently not supported',
                         });
 
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
                         break;
                     }
                     default: {

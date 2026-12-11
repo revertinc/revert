@@ -1,0 +1,28 @@
+# Workable
+
+Workable is an applicant tracking system. Revert can sync Workable jobs, candidates and departments into your Revert app via the unified ATS endpoints.
+
+#### Obtaining a Workable API key
+
+1. Log in to your Workable account and open **Settings → Integrations → API** (account access tokens).
+2. **Generate an account access token** — this is a long-lived bearer token, not an OAuth key.
+3. Keep the token handy; you will paste it into Revert when connecting the integration.
+
+#### Connect to Workable via Revert
+
+1. Create your Revert app at [app.revert.dev](https://app.revert.dev) (or pick an existing app).
+2. Open **Integrations** and click **Create App**.
+3. Select **Workable** from the list of integrations.
+4. When prompted, paste the Workable **account access token** as the API key and click **Submit**.
+5. Revert stores the token as the connection access token. You can now call the ATS endpoints (`/ats/jobs`, `/ats/candidates`, `/ats/departments`) with your Revert app credentials.
+
+#### Supported operations
+
+| Object     | Read | Create            | Update | Delete |
+| ---------- | ---- | ----------------- | ------ | ------ |
+| Job        | ✅   | —                 | —      | —      |
+| Candidate  | ✅   | ✅ (under a job*) | ✅     | —      |
+| Department | ✅   | ✅                | ✅     | ✅     |
+| Offer      | —    | —                 | —      | —      |
+
+* Workable creates candidates under a job requisition, so pass the job shortcode via the `fields` query parameter (`{"jobShortcode": "..."}`).
