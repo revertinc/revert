@@ -7,6 +7,7 @@ import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import { getWorkdayTenant, workdayResourceUrl, workdayNextOffset } from '../../helpers/ats/workday';
 import { UnifiedOffer } from '../../models/unified/offer';
 import { OfferService } from '../../generated/typescript/api/resources/ats/resources/offer/service/OfferService';
 
@@ -66,6 +67,14 @@ const offerServiceAts = new OfferService(
                         break;
                     }
 
+                    case TP_ID.workday: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -213,6 +222,55 @@ const offerServiceAts = new OfferService(
                         });
                         break;
                     }
+                    case TP_ID.workday: {
+                        const { apiBase, tenantAlias } = getWorkdayTenant(connection?.app?.app_config as AppConfig);
+
+                        const headers = {
+                            Authorization: 'Bearer ' + thirdPartyToken,
+                        };
+
+                        const offset = cursor ? parseInt(String(cursor)) : 0;
+
+                        const url = workdayResourceUrl(apiBase, tenantAlias, 'offers', {
+                            limit: pageSize || 100,
+                            offset: offset,
+                        });
+
+                        const result: any = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedOffers = await Promise.all(
+                            (result.data.data || []).map(async (offer: any) => {
+                                return await unifyObject<any, UnifiedOffer>({
+                                    obj: offer,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        res.send({
+                            status: 'ok',
+                            next: workdayNextOffset(result.data, offset),
+                            previous: undefined,
+                            results: unifiedOffers,
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -256,6 +314,14 @@ const offerServiceAts = new OfferService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',
@@ -328,6 +394,14 @@ const offerServiceAts = new OfferService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

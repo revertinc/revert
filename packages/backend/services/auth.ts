@@ -425,6 +425,44 @@ class AuthService {
                                     tp_refresh_token: result.data.refresh_token,
                                 },
                             });
+                        } else if (connection.tp_id === TP_ID.workday) {
+                            const appConfig = connection?.app?.app_config as AppConfig;
+                            const orgUrl = (appConfig?.org_url || '').trim();
+
+                            if (orgUrl) {
+                                const host = orgUrl.replace(/^https?:\/\//, '').split('/')[0];
+                                const tenantAlias = host.split('.')[0];
+                                const apiBase = orgUrl.replace(/\/+$/, '');
+
+                                // Refresh workday token
+                                const formData = {
+                                    grant_type: 'refresh_token',
+                                    client_id: connection.app?.is_revert_app
+                                        ? config.WORKDAY_CLIENT_ID
+                                        : connection.app_client_id || config.WORKDAY_CLIENT_ID,
+                                    client_secret: connection.app?.is_revert_app
+                                        ? config.WORKDAY_CLIENT_SECRET
+                                        : connection.app_client_secret || config.WORKDAY_CLIENT_SECRET,
+                                    refresh_token: connection.tp_refresh_token,
+                                };
+                                const result: any = await axios({
+                                    method: 'post',
+                                    url: apiBase + '/ccx/oauth2/' + tenantAlias + '/token',
+                                    data: qs.stringify(formData),
+                                    headers: {
+                                        'Content-Type': 'application/x-www-form-urlencoded',
+                                    },
+                                });
+                                await prisma.connections.update({
+                                    where: {
+                                        id: connection.id,
+                                    },
+                                    data: {
+                                        tp_access_token: result.data.access_token,
+                                        tp_refresh_token: result.data.refresh_token,
+                                    },
+                                });
+                            }
                         }
                     } catch (error: any) {
                         logError(error.response?.data);

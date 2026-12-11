@@ -86,6 +86,11 @@ export const appsInfo = {
         logo: 'https://res.cloudinary.com/dwoiwg0t5/image/upload/f_auto,q_auto/v1/RevertAppLogos/hwlwhz2lnum3hfcabqc4',
         description: 'Configure your Lever ATS App from here.',
     },
+    workday: {
+        name: 'Workday',
+        logo: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' rx='12' fill='%2328CD41'/><text x='32' y='43' font-family='Arial' font-size='34' font-weight='bold' fill='white' text-anchor='middle'>W</text></svg>",
+        description: 'Configure your Workday ATS App from here.',
+    },
     github: {
         name: 'GitHub',
         logo: 'https://res.cloudinary.com/dwoiwg0t5/image/upload/v1722418192/RevertAppLogos/cmeafzqvnvvconohfnnr.png',
