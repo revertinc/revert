@@ -1,0 +1,32 @@
+# Workday
+
+Workday is an HR and recruiting platform. Revert can read Workday job requisitions, candidates, organizations and offers from your tenant via the unified ATS endpoints.
+
+Workday connections use **OAuth 2.0** (authorization code flow) against your own tenant. You need a Workday tenant URL, a registered API client (client id and client secret), and the client's functional areas must include the objects you want to read.
+
+#### Obtaining Workday credentials
+
+1. Find your **tenant URL** in your Workday login (for example `https://acme.wd5.myworkday.com` — the first hostname label, `acme`, is your tenant alias).
+2. In Workday, register an **API client** (Setup → System Security → API Clients) and copy its **client id** (GUID) and **client secret**.
+3. Assign the API client the functional areas you need (for example _Recruiting_ for job requisitions and candidates).
+4. Keep the tenant URL, client id and client secret handy; you will enter them into Revert when connecting the integration.
+
+#### Connect to Workday via Revert
+
+1. Create your Revert app at [app.revert.dev](https://app.revert.dev) (or pick an existing app).
+2. Open **Integrations** and click **Create App**.
+3. Select **Workday** from the list of integrations.
+4. Enter your Workday **client id** and **client secret** in the credentials form, and set the **Organisation URL** to your tenant URL (for example `https://acme.wd5.myworkday.com`).
+5. Click **Connect** — Revert opens the Workday authorization page for your tenant. After you approve it, the authorization code is exchanged for an access token and the connection is stored.
+6. You can now call the ATS endpoints (`/ats/jobs`, `/ats/candidates`, `/ats/departments`, `/ats/offers`) with your Revert app credentials.
+
+#### Supported operations
+
+| Object     | Read | List | Create | Update | Delete |
+| ---------- | ---- | ---- | ------ | ------ | ------ |
+| Job        | ✅   | ✅   | —      | —      | —      |
+| Candidate  | ✅   | ✅   | —      | —      | —      |
+| Department | ✅   | ✅   | —      | —      | —      |
+| Offer      | —    | ✅   | —      | —      | —      |
+
+Workday's public REST API exposes these recruiting objects read-only; list endpoints paginate with `limit`/ `offset` and return a `next` offset cursor. For any other Workday endpoint you can use the ATS proxy tunnel to call `{tenant}/api/v1/{tenantAlias}/{path}` directly with your stored connection token.

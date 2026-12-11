@@ -1481,6 +1481,31 @@ const createIntegrationBlock = function (self, integration) {
                             console.log(error);
                             return this.renderFailedStage();
                         });
+                } else if (selectedIntegration.integrationId === 'workday') {
+                    const encodedRedirectUri = encodeURI(`${this.#REDIRECT_URL_BASE}/workday`);
+
+                    fetch(
+                        `${this.CORE_API_BASE_URL}ats/workday-app_config?revertPublicToken=${this.API_REVERT_PUBLIC_TOKEN}`,
+                    )
+                        .then((data) => data.json())
+                        .then((data) => {
+                            if (!data.orgUrl) {
+                                console.log('Workday org URL is not configured for this app');
+                                return this.renderFailedStage();
+                            }
+                            const host = data.orgUrl.replace(/^https?:\/\//, '').split('/')[0];
+                            const tenantAlias = host.split('.')[0];
+                            const authorizeUrl =
+                                `${data.orgUrl.replace(/\/+$/, '')}/ccx/oauth2/${tenantAlias}/authorize` +
+                                `?client_id=${selectedIntegration.clientId}` +
+                                `&redirect_uri=${encodedRedirectUri}` +
+                                `&response_type=code&state=${encodeURIComponent(state)}`;
+                            window.open(authorizeUrl);
+                        })
+                        .catch((error) => {
+                            console.log(error);
+                            return this.renderFailedStage();
+                        });
                 } else if (selectedIntegration.integrationId === 'lever') {
                     const encodedScopes = encodeURIComponent(scopes.join(' '));
                     const encodedRedirectUri = encodeURI(`${this.#REDIRECT_URL_BASE}/lever`);
