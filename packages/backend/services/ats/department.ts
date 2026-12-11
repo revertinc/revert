@@ -66,6 +66,42 @@ const departmentServiceAts = new DepartmentService(
                         break;
                     }
 
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        // Workable has no get-department-by-id endpoint; scan the (bare array) list.
+                        let foundDepartment: any;
+                        let nextUrl: string | undefined = `https://api.workable.com/api/v4/departments?limit=100`;
+                        for (let page = 0; page < 20 && nextUrl; page++) {
+                            const result: any = await axios({ method: 'get', url: nextUrl, headers });
+                            const departments = Array.isArray(result.data)
+                                ? result.data
+                                : result.data.departments || [];
+                            foundDepartment = departments.find((department: any) => department.id === departmentId);
+                            if (foundDepartment) {
+                                break;
+                            }
+                            nextUrl = Array.isArray(result.data) ? undefined : result.data.paging?.next;
+                        }
+
+                        if (!foundDepartment) {
+                            throw new NotFoundError({ error: `Department ${departmentId} not found in Workable` });
+                        }
+
+                        const unifiedDepartment: any = await unifyObject<any, UnifiedDepartment>({
+                            obj: foundDepartment,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedDepartment,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -214,6 +250,53 @@ const departmentServiceAts = new DepartmentService(
                         break;
                     }
 
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        const queryString = [
+                            pageSize ? `limit=${pageSize}` : undefined,
+                            cursor ? `cursor=${encodeURIComponent(cursor)}` : undefined,
+                        ]
+                            .filter(Boolean)
+                            .join('&');
+
+                        const result = await axios({
+                            method: 'get',
+                            url: `https://api.workable.com/api/v4/departments${queryString ? `?${queryString}` : ''}`,
+                            headers: headers,
+                        });
+
+                        const items: any[] = Array.isArray(result.data) ? result.data : result.data.departments || [];
+                        const unifiedItems = await Promise.all(
+                            items.map((item: any) =>
+                                unifyObject<any, UnifiedDepartment>({
+                                    obj: item,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                }),
+                            ),
+                        );
+
+                        // Workable returns a full "paging.next" URL; surface the cursor token itself.
+                        let next: string | undefined;
+                        const nextUrl: string | undefined = Array.isArray(result.data)
+                            ? undefined
+                            : result.data.paging?.next;
+                        if (nextUrl) {
+                            const match = nextUrl.match(/[?&]cursor=([^&]+)/);
+                            next = match ? decodeURIComponent(match[1]) : undefined;
+                        }
+
+                        res.send({
+                            status: 'ok',
+                            next: next,
+                            previous: undefined,
+                            results: unifiedItems,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -279,6 +362,22 @@ const departmentServiceAts = new DepartmentService(
                             message: 'This endpoint is currently not supported',
                         });
 
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        await axios({
+                            method: 'post',
+                            url: `https://api.workable.com/api/v4/departments`,
+                            headers: headers,
+                            data: department,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable department created',
+                        });
                         break;
                     }
                     default: {
@@ -352,6 +451,23 @@ const departmentServiceAts = new DepartmentService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        // Workable department update is a full-body PUT (not a partial patch).
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        await axios({
+                            method: 'put',
+                            url: `https://api.workable.com/api/v4/departments/${departmentId}`,
+                            headers: headers,
+                            data: { id: departmentId, ...department },
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable department updated',
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -399,6 +515,21 @@ const departmentServiceAts = new DepartmentService(
                             message: 'This endpoint is currently not supported',
                         });
 
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        await axios({
+                            method: 'delete',
+                            url: `https://api.workable.com/api/v4/departments/${departmentId}`,
+                            headers: headers,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable department deleted',
+                        });
                         break;
                     }
                     default: {

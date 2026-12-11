@@ -1275,6 +1275,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'id',
                 [TP_ID.lever]: 'id',
+                [TP_ID.workable]: 'id',
             },
             target_field_name: 'id',
         },
@@ -1282,6 +1283,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'first_name',
                 [TP_ID.lever]: 'name',
+                [TP_ID.workable]: 'firstname',
             },
             target_field_name: 'first_name',
         },
@@ -1289,6 +1291,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'last_name',
                 [TP_ID.lever]: undefined,
+                [TP_ID.workable]: 'lastname',
             },
             target_field_name: 'last_name',
         },
@@ -1296,6 +1299,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'company',
                 [TP_ID.lever]: 'headline',
+                [TP_ID.workable]: 'account.name',
             },
             target_field_name: 'company',
         },
@@ -1303,6 +1307,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'title',
                 [TP_ID.lever]: undefined,
+                [TP_ID.workable]: 'headline',
             },
             target_field_name: 'title',
         },
@@ -1338,6 +1343,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'photo_url',
                 [TP_ID.lever]: undefined,
+                [TP_ID.workable]: 'image_url',
             },
             target_field_name: 'photo_url',
         },
@@ -1502,6 +1508,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'id',
                 [TP_ID.lever]: 'id',
+                [TP_ID.workable]: 'id',
             },
             target_field_name: 'id',
         },
@@ -1509,6 +1516,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'name',
                 [TP_ID.lever]: 'text',
+                [TP_ID.workable]: 'full_title',
             },
             target_field_name: 'name',
         },
@@ -1516,6 +1524,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'requisition_id',
                 [TP_ID.lever]: 'reqCode',
+                [TP_ID.workable]: 'shortcode',
             },
             target_field_name: 'requisition_id',
         },
@@ -1530,6 +1539,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'confidential',
                 [TP_ID.lever]: 'confidentiality',
+                [TP_ID.workable]: 'confidential',
             },
             target_field_name: 'confidential',
         },
@@ -1537,6 +1547,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'status',
                 [TP_ID.lever]: 'state',
+                [TP_ID.workable]: 'state',
             },
             target_field_name: 'status',
         },
@@ -1544,6 +1555,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'created_at',
                 [TP_ID.lever]: 'createdAt',
+                [TP_ID.workable]: 'created_on',
             },
             target_field_name: 'created_at',
         },
@@ -1551,6 +1563,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'opened_at',
                 [TP_ID.lever]: undefined,
+                [TP_ID.workable]: 'posted_on',
             },
             target_field_name: 'opened_at',
         },
@@ -1558,6 +1571,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'closed_at',
                 [TP_ID.lever]: undefined,
+                [TP_ID.workable]: 'closed_on',
             },
             target_field_name: 'closed_at',
         },
@@ -1565,6 +1579,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'updated_at',
                 [TP_ID.lever]: 'updatedAt',
+                [TP_ID.workable]: 'updated_on',
             },
             target_field_name: 'updated_at',
         },
@@ -1774,6 +1789,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'id',
                 [TP_ID.lever]: undefined,
+                [TP_ID.workable]: 'id',
             },
             target_field_name: 'id',
         },
@@ -1781,6 +1797,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'name',
                 [TP_ID.lever]: 'name',
+                [TP_ID.workable]: 'name',
             },
             target_field_name: 'name',
         },
@@ -1788,6 +1805,7 @@ export const atsFields = {
             source_field_name: {
                 [TP_ID.greenhouse]: 'parent_id',
                 [TP_ID.lever]: undefined,
+                [TP_ID.workable]: 'parent_id',
             },
             target_field_name: 'parent_id',
         },

@@ -196,6 +196,15 @@ const metadataService = new MetadataService({
                 },
 
                 {
+                    integrationId: TP_ID.workable,
+                    name: 'Workable',
+                    imageSrc:
+                        'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="%236CB33F"/><text x="32" y="42" font-family="Arial, sans-serif" font-size="32" font-weight="bold" fill="white" text-anchor="middle">W</text></svg>',
+                    status: 'active',
+                    scopes: getScope(apps, TP_ID.workable),
+                    clientId: undefined,
+                },
+                {
                     integrationId: TP_ID.github,
                     name: 'GitHub',
                     imageSrc: 'https://res.cloudinary.com/dwoiwg0t5/image/upload/f_auto,q_auto/d4jdtttg8ptk2ab9kpz7',

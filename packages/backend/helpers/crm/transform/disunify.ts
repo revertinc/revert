@@ -467,6 +467,16 @@ export async function disunifyAtsObject<T extends Record<string, any>>({
 
             return processedObj;
         }
+
+        case TP_ID.workable: {
+            // Workable speaks its own field names (firstname, lastname, full_title, ...).
+            // Map standard fields to Workable names and keep any extra keys the caller
+            // provided (e.g. the candidate "name" used by POST /jobs/:shortcode/candidates).
+            return {
+                ...flattenedObj,
+                ...transformedObj,
+            };
+        }
     }
 }
 export async function disunifyAccountingObject<T extends Record<string, any>>({

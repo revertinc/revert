@@ -91,6 +91,29 @@ const candidateServiceAts = new CandidateService(
                         break;
                     }
 
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        const result = await axios({
+                            method: 'get',
+                            url: `https://api.workable.com/api/v4/candidates/${candidateId}`,
+                            headers: headers,
+                        });
+
+                        const unified: any = await unifyObject<any, UnifiedCandidate>({
+                            obj: result.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unified,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -238,6 +261,53 @@ const candidateServiceAts = new CandidateService(
                         break;
                     }
 
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        const queryString = [
+                            pageSize ? `limit=${pageSize}` : undefined,
+                            cursor ? `cursor=${encodeURIComponent(cursor)}` : undefined,
+                        ]
+                            .filter(Boolean)
+                            .join('&');
+
+                        const result = await axios({
+                            method: 'get',
+                            url: `https://api.workable.com/api/v4/candidates${queryString ? `?${queryString}` : ''}`,
+                            headers: headers,
+                        });
+
+                        const items: any[] = Array.isArray(result.data) ? result.data : result.data.candidates || [];
+                        const unifiedItems = await Promise.all(
+                            items.map((item: any) =>
+                                unifyObject<any, UnifiedCandidate>({
+                                    obj: item,
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                }),
+                            ),
+                        );
+
+                        // Workable returns a full "paging.next" URL; surface the cursor token itself.
+                        let next: string | undefined;
+                        const nextUrl: string | undefined = Array.isArray(result.data)
+                            ? undefined
+                            : result.data.paging?.next;
+                        if (nextUrl) {
+                            const match = nextUrl.match(/[?&]cursor=([^&]+)/);
+                            next = match ? decodeURIComponent(match[1]) : undefined;
+                        }
+
+                        res.send({
+                            status: 'ok',
+                            next: next,
+                            previous: undefined,
+                            results: unifiedItems,
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -330,6 +400,29 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        // Workable creates candidates under a job: POST /jobs/:shortcode/candidates.
+                        if (!fields || !fields.jobShortcode) {
+                            throw new NotFoundError({
+                                error: 'Workable candidates are created under a job. Provide jobShortcode in the fields query parameter',
+                            });
+                        }
+
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        await axios({
+                            method: 'post',
+                            url: `https://api.workable.com/api/v4/jobs/${fields.jobShortcode}/candidates`,
+                            headers: headers,
+                            data: candidate,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable candidate created',
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -402,6 +495,22 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const headers = { Authorization: `Bearer ${thirdPartyToken}` };
+
+                        await axios({
+                            method: 'put',
+                            url: `https://api.workable.com/api/v4/candidates/${candidateId}`,
+                            headers: headers,
+                            data: candidate,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable candidate updated',
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -469,6 +578,13 @@ const candidateServiceAts = new CandidateService(
                             message: 'This endpoint is currently not supported',
                         });
 
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
                         break;
                     }
                     default: {
