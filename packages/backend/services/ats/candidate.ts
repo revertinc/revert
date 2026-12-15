@@ -7,6 +7,7 @@ import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import { buildWorkableBaseUrl, unifyWorkableCandidate } from '../../helpers/ats/workable';
 import { UnifiedCandidate } from '../../models/unified/candidate';
 import { CandidateService } from '../../generated/typescript/api/resources/ats/resources/candidate/service/CandidateService';
 
@@ -47,6 +48,41 @@ const candidateServiceAts = new CandidateService(
 
                         const unifiedCandidate: any = await unifyObject<any, UnifiedCandidate>({
                             obj: result.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedCandidate,
+                        });
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/candidates/${candidateId}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedCandidate: any = await unifyObject<any, UnifiedCandidate>({
+                            obj: unifyWorkableCandidate(result.data),
                             tpId: thirdPartyId,
                             objType,
                             tenantSchemaMappingId: connection.schema_mapping_id,
@@ -181,6 +217,67 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        let otherParams = '';
+                        if (fields) {
+                            otherParams = Object.keys(fields)
+                                .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(fields[key])}`)
+                                .join('&');
+                        }
+
+                        let pagingString = `${pageSize ? `&page_size=${pageSize}` : ''}${
+                            cursor ? `&page_token=${cursor}` : ''
+                        }${otherParams ? `&${otherParams}` : ''}`;
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/candidates?${pagingString}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedCandidates = await Promise.all(
+                            result.data.candidates.map(async (candidate: any) => {
+                                return await unifyObject<any, UnifiedCandidate>({
+                                    obj: unifyWorkableCandidate(candidate),
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        let nextCursor;
+
+                        if (result.data.paging?.next_page_token) {
+                            nextCursor = result.data.paging.next_page_token;
+                        } else {
+                            nextCursor = undefined;
+                        }
+
+                        res.send({
+                            status: 'ok',
+                            next: nextCursor,
+                            previous: undefined,
+                            results: unifiedCandidates,
+                        });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         const headers = { Authorization: `Bearer ${thirdPartyToken}` };
 
@@ -297,6 +394,33 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/candidates`;
+
+                        const result: any = await axios({
+                            method: 'post',
+                            url: url,
+                            headers: headers,
+                            data: JSON.stringify(candidate),
+                        });
+
+                        res.send({ status: 'ok', message: 'Workable candidate created', result: result.data });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         if (!fields || (fields && !fields.perform_as)) {
                             throw new NotFoundError({
@@ -394,6 +518,37 @@ const candidateServiceAts = new CandidateService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/candidates/${candidateId}`;
+
+                        const result = await axios({
+                            method: 'patch',
+                            url: url,
+                            headers: headers,
+                            data: JSON.stringify(candidate),
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable candidate updated',
+                            result: result.data,
+                        });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         res.send({
                             status: 'ok',
@@ -459,6 +614,35 @@ const candidateServiceAts = new CandidateService(
                         res.send({
                             status: 'ok',
                             message: 'Greenhouse Candidate deleted',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/candidates/${candidateId}`;
+
+                        await axios({
+                            method: 'delete',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable candidate deleted',
                         });
 
                         break;

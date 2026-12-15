@@ -6,6 +6,7 @@ import { InternalServerError, NotFoundError } from '../../generated/typescript/a
 import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import { buildWorkableBaseUrl, unifyWorkableDepartment } from '../../helpers/ats/workable';
 import { UnifiedDepartment } from '../../models/unified/department';
 import { DepartmentService } from '../../generated/typescript/api/resources/ats/resources/department/service/DepartmentService';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
@@ -46,6 +47,41 @@ const departmentServiceAts = new DepartmentService(
                         });
                         const UnifiedDepartment: any = await unifyObject<any, UnifiedDepartment>({
                             obj: result.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: UnifiedDepartment,
+                        });
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/departments/${departmentId}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const UnifiedDepartment: any = await unifyObject<any, UnifiedDepartment>({
+                            obj: unifyWorkableDepartment(result.data),
                             tpId: thirdPartyId,
                             objType,
                             tenantSchemaMappingId: connection.schema_mapping_id,
@@ -152,6 +188,67 @@ const departmentServiceAts = new DepartmentService(
                             status: 'ok',
                             next: nextCursor ? String(nextCursor) : undefined,
                             previous: previousCursor !== undefined ? String(previousCursor) : undefined,
+                            results: unifiedDepartments,
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        let otherParams = '';
+                        if (fields) {
+                            otherParams = Object.keys(fields)
+                                .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(fields[key])}`)
+                                .join('&');
+                        }
+
+                        let pagingString = `${pageSize ? `&page_size=${pageSize}` : ''}${
+                            cursor ? `&page_token=${cursor}` : ''
+                        }${otherParams ? `&${otherParams}` : ''}`;
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/departments?${pagingString}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedDepartments = await Promise.all(
+                            result.data.departments.map(async (department: any) => {
+                                return await unifyObject<any, UnifiedDepartment>({
+                                    obj: unifyWorkableDepartment(department),
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        let nextCursor;
+
+                        if (result.data.paging?.next_page_token) {
+                            nextCursor = result.data.paging.next_page_token;
+                        } else {
+                            nextCursor = undefined;
+                        }
+
+                        res.send({
+                            status: 'ok',
+                            next: nextCursor,
+                            previous: undefined,
                             results: unifiedDepartments,
                         });
 
@@ -273,6 +370,33 @@ const departmentServiceAts = new DepartmentService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/departments`;
+
+                        const result: any = await axios({
+                            method: 'post',
+                            url: url,
+                            headers: headers,
+                            data: JSON.stringify(department),
+                        });
+
+                        res.send({ status: 'ok', message: 'Workable department created', result: result.data });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         res.send({
                             status: 'ok',
@@ -344,6 +468,37 @@ const departmentServiceAts = new DepartmentService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/departments/${departmentId}`;
+
+                        const result = await axios({
+                            method: 'patch',
+                            url: url,
+                            headers: headers,
+                            data: JSON.stringify(department),
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable department updated',
+                            result: result.data,
+                        });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         res.send({
                             status: 'ok',
@@ -393,7 +548,8 @@ const departmentServiceAts = new DepartmentService(
 
                         break;
                     }
-                    case TP_ID.lever: {
+                    case TP_ID.lever:
+                    case TP_ID.workable: {
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

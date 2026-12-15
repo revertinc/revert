@@ -7,6 +7,7 @@ import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import { buildWorkableBaseUrl, unifyWorkableJob } from '../../helpers/ats/workable';
 import { UnifiedJob } from '../../models/unified/job';
 import { JobService } from '../../generated/typescript/api/resources/ats/resources/job/service/JobService';
 
@@ -47,6 +48,41 @@ const jobServiceAts = new JobService(
 
                         const unifiedJob: any = await unifyObject<any, UnifiedJob>({
                             obj: result.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedJob,
+                        });
+                        break;
+                    }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/jobs/${jobId}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedJob: any = await unifyObject<any, UnifiedJob>({
+                            obj: unifyWorkableJob(result.data),
                             tpId: thirdPartyId,
                             objType,
                             tenantSchemaMappingId: connection.schema_mapping_id,
@@ -183,6 +219,67 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        let otherParams = '';
+                        if (fields) {
+                            otherParams = Object.keys(fields)
+                                .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(fields[key])}`)
+                                .join('&');
+                        }
+
+                        let pagingString = `${pageSize ? `&page_size=${pageSize}` : ''}${
+                            cursor ? `&page_token=${cursor}` : ''
+                        }${otherParams ? `&${otherParams}` : ''}`;
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/jobs?${pagingString}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedJobs = await Promise.all(
+                            result.data.jobs.map(async (job: any) => {
+                                return await unifyObject<any, UnifiedJob>({
+                                    obj: unifyWorkableJob(job),
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        let nextCursor;
+
+                        if (result.data.paging?.next_page_token) {
+                            nextCursor = result.data.paging.next_page_token;
+                        } else {
+                            nextCursor = undefined;
+                        }
+
+                        res.send({
+                            status: 'ok',
+                            next: nextCursor,
+                            previous: undefined,
+                            results: unifiedJobs,
+                        });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         const headers = { Authorization: `Bearer ${thirdPartyToken}` };
 
@@ -298,6 +395,33 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/jobs`;
+
+                        const result: any = await axios({
+                            method: 'post',
+                            url: url,
+                            headers: headers,
+                            data: JSON.stringify(job),
+                        });
+
+                        res.send({ status: 'ok', message: 'Workable job created', result: result.data });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         if (!fields || (fields && !fields.perform_as)) {
                             throw new NotFoundError({
@@ -394,6 +518,37 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
+                    case TP_ID.workable: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const subdomain = appConfig?.org_url || '';
+
+                        if (!subdomain) {
+                            throw new NotFoundError({ error: 'Workable subdomain is required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                            'Content-Type': 'application/json',
+                        };
+
+                        const url = `${buildWorkableBaseUrl(subdomain)}/jobs/${jobId}`;
+
+                        const result = await axios({
+                            method: 'patch',
+                            url: url,
+                            headers: headers,
+                            data: JSON.stringify(job),
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            message: 'Workable job updated',
+                            result: result.data,
+                        });
+
+                        break;
+                    }
                     case TP_ID.lever: {
                         if (!fields || (fields && !fields.perform_as)) {
                             throw new NotFoundError({
@@ -469,7 +624,8 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
-                    case TP_ID.lever: {
+                    case TP_ID.lever:
+                    case TP_ID.workable: {
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',
