@@ -7,6 +7,7 @@ import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { AppConfig, AtsStandardObjects } from '../../constants/common';
 import { disunifyAtsObject, unifyObject } from '../../helpers/crm/transform';
+import { buildWorkdayRestUrl, unifyWorkdayJobRequisition } from '../../helpers/ats/workday';
 import { UnifiedJob } from '../../models/unified/job';
 import { JobService } from '../../generated/typescript/api/resources/ats/resources/job/service/JobService';
 
@@ -78,6 +79,42 @@ const jobServiceAts = new JobService(
 
                         const unifiedJob: any = await unifyObject<any, UnifiedJob>({
                             obj: result.data.data,
+                            tpId: thirdPartyId,
+                            objType,
+                            tenantSchemaMappingId: connection.schema_mapping_id,
+                            accountFieldMappingConfig: account.accountFieldMappingConfig,
+                        });
+
+                        res.send({
+                            status: 'ok',
+                            result: unifiedJob,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const host = appConfig?.org_url || '';
+                        const tenant = appConfig?.bot_token || '';
+
+                        if (!host || !tenant) {
+                            throw new NotFoundError({ error: 'Workday host and tenant are required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        const url = `${buildWorkdayRestUrl(host, tenant)}/jobRequisitions/${jobId}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedJob: any = await unifyObject<any, UnifiedJob>({
+                            obj: unifyWorkdayJobRequisition(result.data),
                             tpId: thirdPartyId,
                             objType,
                             tenantSchemaMappingId: connection.schema_mapping_id,
@@ -240,6 +277,68 @@ const jobServiceAts = new JobService(
 
                         break;
                     }
+                    case TP_ID.workday: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const host = appConfig?.org_url || '';
+                        const tenant = appConfig?.bot_token || '';
+
+                        if (!host || !tenant) {
+                            throw new NotFoundError({ error: 'Workday host and tenant are required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        let otherParams = '';
+                        if (fields) {
+                            otherParams = Object.keys(fields)
+                                .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(fields[key])}`)
+                                .join('&');
+                        }
+
+                        let pagingString = `${pageSize ? `&limit=${pageSize}` : ''}${
+                            cursor ? `&offset=${cursor}` : ''
+                        }${otherParams ? `&${otherParams}` : ''}`;
+
+                        const url = `${buildWorkdayRestUrl(host, tenant)}/jobRequisitions?${pagingString}`;
+
+                        const result = await axios({
+                            method: 'get',
+                            url: url,
+                            headers: headers,
+                        });
+
+                        const unifiedJobs = await Promise.all(
+                            result.data.map(async (job: any) => {
+                                return await unifyObject<any, UnifiedJob>({
+                                    obj: unifyWorkdayJobRequisition(job),
+                                    tpId: thirdPartyId,
+                                    objType,
+                                    tenantSchemaMappingId: connection.schema_mapping_id,
+                                    accountFieldMappingConfig: account.accountFieldMappingConfig,
+                                });
+                            }),
+                        );
+
+                        let nextCursor;
+
+                        if (result.data.hasNext) {
+                            nextCursor = result.data.next;
+                        } else {
+                            nextCursor = undefined;
+                        }
+
+                        res.send({
+                            status: 'ok',
+                            next: nextCursor,
+                            previous: undefined,
+                            results: unifiedJobs,
+                        });
+
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -328,6 +427,13 @@ const jobServiceAts = new JobService(
                             status: 'ok',
                             message: 'Lever job created',
                             result: result.data.data,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
                         });
                         break;
                     }
@@ -428,6 +534,13 @@ const jobServiceAts = new JobService(
                         });
                         break;
                     }
+                    case TP_ID.workday: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+                        break;
+                    }
                     default: {
                         throw new NotFoundError({ error: 'Unrecognized app' });
                     }
@@ -470,6 +583,14 @@ const jobServiceAts = new JobService(
                         break;
                     }
                     case TP_ID.lever: {
+                        res.send({
+                            status: 'ok',
+                            message: 'This endpoint is currently not supported',
+                        });
+
+                        break;
+                    }
+                    case TP_ID.workday: {
                         res.send({
                             status: 'ok',
                             message: 'This endpoint is currently not supported',

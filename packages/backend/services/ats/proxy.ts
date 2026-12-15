@@ -7,6 +7,8 @@ import { InternalServerError, NotFoundError } from '../../generated/typescript/a
 import { TP_ID } from '@prisma/client';
 import axios from 'axios';
 import { ProxyService } from '../../generated/typescript/api/resources/ats/resources/proxy/service/ProxyService';
+import { AppConfig } from '../../constants/common';
+import { buildWorkdayRestUrl } from '../../helpers/ats/workday';
 
 const proxyServiceAts = new ProxyService(
     {
@@ -57,6 +59,35 @@ const proxyServiceAts = new ProxyService(
                         const result: any = await axios({
                             method: method,
                             url: `https://api.lever.co/v1/${path}`,
+                            headers: headers,
+                            data: body,
+                            params: queryParams,
+                        });
+                        res.send({
+                            result: result.data,
+                        });
+                        break;
+                    }
+                    case TP_ID.workday: {
+                        const appConfig = connection?.app?.app_config as AppConfig | undefined;
+                        const host = appConfig?.org_url || '';
+                        const tenant = appConfig?.bot_token || '';
+
+                        if (!host || !tenant) {
+                            throw new NotFoundError({ error: 'Workday host and tenant are required in app config' });
+                        }
+
+                        const headers = {
+                            Authorization: `Bearer ${thirdPartyToken}`,
+                            Accept: 'application/json',
+                        };
+
+                        const baseUrl = buildWorkdayRestUrl(host, tenant);
+                        const url = `${baseUrl}/${path}`;
+
+                        const result: any = await axios({
+                            method: method,
+                            url: url,
                             headers: headers,
                             data: body,
                             params: queryParams,

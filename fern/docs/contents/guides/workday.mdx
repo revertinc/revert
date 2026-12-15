@@ -1,0 +1,27 @@
+---
+title: "Workday ATS & Staffing Integration"
+---
+
+Revert supports **Workday REST API v1** (`recruiting/v1` and `staffing/v1`) as an ATS integration (`[REVER-48]`).
+
+## Authentication
+Workday connections authenticate via OAuth 2.0 Refresh Token exchange against `https://{host}/ccx/oauth2/{tenant}/token`.
+
+## Configuration
+When setting up the Workday app in Revert, configure `app_config` with:
+- `org_url`: Your Workday host (e.g., `wd5-services1.myworkday.com`)
+- `bot_token`: Your Workday tenant ID (e.g., `acme_corp`)
+
+## Supported Unified Objects
+- **Job** (`GET /ccx/api/recruiting/v1/{tenant}/jobRequisitions`, `GET /ccx/api/recruiting/v1/{tenant}/jobRequisitions/{id}`)
+- **Candidate** (`GET /ccx/api/recruiting/v1/{tenant}/candidates`, `GET /ccx/api/recruiting/v1/{tenant}/candidates/{id}`)
+- **Department** (`GET /ccx/api/recruiting/v1/{tenant}/supervisoryOrganizations`, `GET /ccx/api/recruiting/v1/{tenant}/supervisoryOrganizations/{id}`)
+- **Proxy** (`POST /v1/ats/proxy`)
+
+## API Endpoints
+| Endpoint | Workday Resource | Methods |
+|----------|------------------|---------|
+| `/v1/ats/jobs` | Job Requisitions | GET (list, single) |
+| `/v1/ats/candidates` | Candidates | GET (list, single) |
+| `/v1/ats/departments` | Supervisory Organizations | GET (list, single) |
+| `/v1/ats/proxy` | Any Workday REST endpoint | POST |
