@@ -92,7 +92,13 @@ class WorkdayAuthHandler extends BaseOAuthHandler {
                 },
             });
 
-            await sendConnectionAddedEvent(svixAppId, tenantId, TP_ID.workday, result.data.access_token, 'Workday_user');
+            await sendConnectionAddedEvent(
+                svixAppId,
+                tenantId,
+                TP_ID.workday,
+                result.data.access_token,
+                'Workday_user',
+            );
 
             return processOAuthResult({
                 status: true,

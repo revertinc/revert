@@ -5,7 +5,10 @@ export interface WorkdayConnectionConfig {
 }
 
 export function buildWorkdayRestUrl(host: string, tenant: string, service = 'recruiting/v1'): string {
-    const cleanHost = String(host || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    const cleanHost = String(host || '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/+$/, '');
     const cleanTenant = String(tenant || '').trim();
     if (!cleanHost || !cleanTenant) {
         throw new Error('Workday host and tenant are required');
@@ -14,7 +17,10 @@ export function buildWorkdayRestUrl(host: string, tenant: string, service = 'rec
 }
 
 export function buildWorkdayTokenEndpoint(host: string, tenant: string): string {
-    const cleanHost = String(host || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+    const cleanHost = String(host || '')
+        .trim()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/+$/, '');
     const cleanTenant = String(tenant || '').trim();
     return `https://${cleanHost}/ccx/oauth2/${cleanTenant}/token`;
 }
